@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=WS Control Center
+GenericName=Desktop Control Center
+Comment=J.A.R.V.I.S.-style control suite for Niri, PipeWire, Steam and Mod Organizer 2
+Exec=ws-control-center
+TryExec=ws-control-center
+Icon=ws-control-center
+Terminal=false
+Categories=System;Settings;AudioVideo;Game;
+Keywords=control;center;jarvis;niri;pipewire;steam;mods;mo2;ollama;
+StartupNotify=true
+StartupWMClass=ws-control-center
+X-GNOME-UsesNotifications=true
+Actions=OpenBrowser;
+
+[Desktop Action OpenBrowser]
+Name=Open in Browser
+Exec=xdg-open http://localhost:8787

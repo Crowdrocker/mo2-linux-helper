@@ -1,170 +1,302 @@
-# ⬡ MO2 Linux Helper
+# WS Control Center — v2.0
 
-> Dark industrial cyberpunk GUI for configuring Mod Organizer 2 on Linux with Proton/Wine.
+A unified **NixOS / Niri (Wayland)** desktop control suite for **WehttamSnaps** — the evolution of the
+J.A.R.V.I.S. / iDroid Rofi toolset into a single, live, cyberpunk-styled control center.
 
-![Arch Linux](https://img.shields.io/badge/Arch-Linux-1793D1?logo=arch-linux&logoColor=white)
-![Tauri](https://img.shields.io/badge/Tauri-2.x-FFC131?logo=tauri)
-![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)
-![Rust](https://img.shields.io/badge/Rust-1.77+-CE422B?logo=rust)
-![License](https://img.shields.io/badge/license-GPL--3.0-blue)
+The app is a **FastAPI backend + single-page frontend**. It reads real hardware telemetry from
+`/proc` and `/sys`, wraps your existing sound/game/mod tooling, and degrades gracefully to a clearly
+labelled *simulated* state when a tool is not installed (so every screen is explorable anywhere).
 
----
-
-## Features
-
-- **Setup Wizard** — Animated terminal output, progress bar, MO2 path config, dry-run mode
-- **Dependency Manager** — Real-time detection of Proton-GE, protontricks, wine, DXVK, vkd3d, etc.
-- **Game Fixes** — Toggle patches for 18 games via protontricks (Cyberpunk, Fallout, Skyrim, BG3, xEdit...)
-- **NXM Links** — Register/unregister `nxm://` handler, live `.desktop` preview
-- **Non-Steam Shortcut** — Write directly to Steam's `shortcuts.vdf` via Python + `vdf` library
-- **Flatpak Config** — Permission toggles with live-generated override command
-- **Portable Instances** — Scan filesystem for `ModOrganizer.ini`, launch with one click
-- **Native Plugins** — Detect `libgame_*.so` plugins in MO2's plugins/ directory
-- **Backend Scripts** — Real shell/Python scripts with Copy/Download buttons
-- **Flatpak Manifest** — Complete `.yml` ready for Flathub submission
-- **Auto-update Check** — Pings GitHub for new Proton-GE versions
+![WS Control Center](static/img/ws-logo-256.png)
 
 ---
 
-## Requirements
+## Install on NixOS
 
-- Arch Linux (or any distro with AUR access)
-- Rust 1.77+ (`rustup`)
-- Node.js 18+ + npm
-- Tauri CLI v2
+The repo is a **flake**. Nothing needs to be installed globally — Nix builds a self-contained
+Python environment with `fastapi` + `uvicorn` and a wrapper that puts `pipewire`, `wireplumber`,
+`git`, `curl` and friends on `PATH`.
+
+### 1. Run it once, no install
 
 ```bash
-# Install Rust
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-
-# Install Tauri system deps (Arch)
-sudo pacman -S webkit2gtk-4.1 gtk3 libayatana-appindicator
-
-# Install Node deps
-npm install
-
-# Install Tauri CLI
-cargo install tauri-cli --version "^2"
+git clone https://github.com/Crowdrocker/ws-control-center.git
+cd ws-control-center
+nix run .#            # → http://127.0.0.1:8787
 ```
 
----
+`nix run` writes a `flake.lock` on first use; commit it so your builds are reproducible.
 
-## Development
+### 2. Install into your profile
 
 ```bash
-# Clone
-git clone https://github.com/Crowdrocker/mo2-linux-helper
-cd mo2-linux-helper
-
-# Install JS deps
-npm install
-
-# Run in dev mode (hot reload)
-cargo tauri dev
-# or
-npm run tauri:dev
+nix profile install .#ws-control-center
+ws-control-center      # → http://127.0.0.1:8787
 ```
 
----
+A `ws-control-center.desktop` entry and hicolor icons (64/180/256/512 px) are installed with the
+package, so it shows up in fuzzel / rofi / walker / any XDG launcher.
 
-## Build
+### 3. NixOS module (system-wide, runs as a user service)
+
+```nix
+# configuration.nix
+{
+  inputs.ws-control-center.url = "github:Crowdrocker/ws-control-center";
+
+  outputs = { self, nixpkgs, ws-control-center, ... }: {
+    nixosConfigurations.yourhost = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ws-control-center.nixosModules.default
+        {
+          services.ws-control-center = {
+            enable = true;
+            port = 8787;
+            host = "127.0.0.1";        # "0.0.0.0" + openFirewall = true for LAN access
+            extraPackages = with pkgs; [ obs-studio ollama gh ];
+            environment.OLLAMA_HOST = "127.0.0.1:11434";
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
+The module installs the package into `environment.systemPackages` and starts
+`systemd.user.services.ws-control-center` with your graphical session
+(`wantedBy = [ "default.target" ]`, `partOf = [ "graphical-session.target" ]`).
+
+### 4. Home Manager module (per-user, recommended for Niri)
+
+```nix
+{
+  imports = [ ws-control-center.homeManagerModules.default ];
+
+  services.ws-control-center = {
+    enable = true;
+    autoStart = true;      # systemd user service
+    desktopEntry = true;   # xdg.desktopEntries entry with the WS icon
+    port = 8787;
+  };
+}
+```
+
+### 5. Non-flake / classic Nix
 
 ```bash
-# Release build (produces AppImage, .deb, .pacman in src-tauri/target/release/bundle/)
-cargo tauri build
-# or
-npm run tauri:build
-
-# Debug build
-npm run tauri:build:debug
+nix-build              # → ./result/bin/ws-control-center
+nix-env -f . -i        # install into the current profile
 ```
 
-Build outputs land in:
-```
-src-tauri/target/release/bundle/
-├── appimage/   mo2-linux-helper_2.0.0_amd64.AppImage
-└── deb/        mo2-linux-helper_2.0.0_amd64.deb
-```
-
-> **Note:** Tauri v2 dropped the `pacman` bundler. For Arch, use the AppImage or install directly from the compiled binary at `src-tauri/target/release/mo2-linux-helper`.
-
----
-
-## Install (Arch)
+### 6. Without Nix at all
 
 ```bash
-# From built .pkg.tar.zst
-sudo pacman -U src-tauri/target/release/bundle/pacman/mo2-linux-helper-2.0.0-1-x86_64.pkg.tar.zst
+pip install fastapi uvicorn
+./run.sh               # or: python3 -m uvicorn server:app --host 0.0.0.0 --port 8787
 ```
 
-Or install the companion scripts manually:
+Requirements: Python 3.10+, `fastapi`, `uvicorn`. No `psutil` or other native deps — the system
+monitor is pure standard library.
 
-```bash
-sudo install -Dm755 scripts/mo2-setup.sh     /usr/bin/mo2-setup
-sudo install -Dm755 scripts/mo2-nxm.sh       /usr/bin/mo2-nxm
-sudo install -Dm755 scripts/mo2-shortcut.py  /usr/bin/mo2-shortcut
-sudo install -Dm755 scripts/mo2-flatpak-setup.sh /usr/bin/mo2-flatpak-setup
-```
+### Nix flake outputs
 
----
-
-## AUR
-
-An AUR package `mo2-linux-helper-git` is planned. Until then, clone and build above.
-
----
-
-## Optional Python dep (for Non-Steam shortcut)
-
-```bash
-pip install vdf
-```
-
----
-
-## Project Structure
-
-```
-mo2-linux-helper/
-├── src/                    # React frontend
-│   ├── main.jsx            # Entry point
-│   └── App.jsx             # Main UI (all sections)
-├── src-tauri/              # Tauri/Rust backend
-│   ├── src/
-│   │   └── main.rs         # All Tauri commands (invoke handlers)
-│   ├── Cargo.toml
-│   └── tauri.conf.json     # App config + shell permissions
-├── scripts/                # Standalone bash/python scripts
-│   ├── mo2-setup.sh
-│   ├── mo2-nxm.sh
-│   ├── mo2-shortcut.py
-│   └── mo2-flatpak-setup.sh
-├── package.json
-├── vite.config.js
-└── index.html
-```
-
----
-
-## Tauri Commands (Rust → Frontend)
-
-| Command | Description |
+| Output | Purpose |
 |---|---|
-| `check_dependencies` | Detect all deps (Proton-GE, wine, protontricks...) |
-| `install_dependency` | Install a dep via pacman/pipx/protonup |
-| `run_setup` | Full MO2 setup wizard |
-| `set_nxm_handler` | Register/unregister nxm:// handler |
-| `apply_game_fix` | Apply protontricks fix for a specific game |
-| `write_steam_shortcut` | Write Non-Steam shortcut via Python vdf |
-| `apply_flatpak_overrides` | Apply flatpak permission overrides |
-| `scan_portable_instances` | Scan filesystem for ModOrganizer.ini |
-| `scan_native_plugins` | Find libgame_*.so in MO2 plugins/ |
-| `check_for_updates` | Check GitHub for new Proton-GE version |
-| `launch_mo2_instance` | Launch a portable MO2 instance |
-| `open_in_files` | Open path in system file manager |
+| `packages.default` / `.ws-control-center` | The application |
+| `apps.default` | `nix run` entry point |
+| `devShells.default` | Python + fastapi/uvicorn + `nixfmt` |
+| `nixosModules.default` | `services.ws-control-center.*` |
+| `homeManagerModules.default` | `services.ws-control-center.*` (home-manager) |
+| `overlays.default` | `pkgs.ws-control-center` |
+| `formatter` | `nixfmt-rfc-style` |
 
 ---
 
-## License
+## What's inside
 
-GPL-3.0 — Contributions welcome. PRs for more game fixes especially appreciated.
+### Main dashboard
+- Live CPU gauge + per-core bars, memory, swap, network rates, thermals, uptime, storage mounts
+- 60-second CPU history chart (canvas, no chart library)
+- Top processes by CPU, quick actions (gaming mode, stream, record, mute, deploy, update)
+- 2-second polling against `/api/system`, 5-second process refresh
+
+### Sound System (PipeWire)
+- Four profiles: **J.A.R.V.I.S.**, **iDroid**, **Gaming**, **Studio** — each with accent colour,
+  default volume, and effect set
+- Master volume slider, mute, mic toggle, test chime / startup sound
+- Device list (sinks + sources) and toggleable effects (UI clicks, notifications, gaming hype,
+  warnings, workspace switch, startup chime)
+- Uses `wpctl` / `pactl` when present; otherwise simulated. State persists to
+  `~/.config/ws-control-center/sound-state.json`
+
+### Game Center
+- Merges **Steam** (ACF manifests + `libraryfolders.vdf`), **Lutris** (`pga.db` SQLite), and manual
+  entries from `~/.config/wehttamsnaps/games.conf`
+- Cover art from Steam CDN, source filter, live search, one-click launch via `xdg-open steam://…`
+- Proton/runtime entries are filtered out
+
+### MO2 Linux Helper / Mod Manager
+- Mod list with enable/disable toggles, load-order reordering, size + category tags
+- Deploy methods: **symlink**, **hardlink**, **USVFS virtual filesystem**
+- Deploy / restore-backup / LOOT-sort actions, conflict count, persisted state
+- **105-game support registry** (Bethesda, RE Engine, REDengine, Larian, Unity, Unreal, etc.) each
+  tagged with its fix (`Fix 5`, `Fix 12`, `Fix 24`, …) and click-to-activate
+- Dedicated **Game Fixes** page with per-game *Apply* buttons
+
+### App Center
+- 18 curated apps with category filters, favorites row, install indicator (green = on PATH)
+- One-click launch through `/api/apps/launch`
+
+### Developer & System modules
+| Module | Behaviour |
+|---|---|
+| **OBS Studio** | WebSocket status on `:4455`, stream/record toggles, scene switcher, source list |
+| **Ollama** | Real call to `localhost:11434/api/generate` with in-UI chat; simulated reply if offline |
+| **Voice Control** | Whisper detection, wake word `jarvis`, phrase → action table |
+| **GitHub** | `gh` / `git` detection, auth state, repo ahead/behind/dirty, dotfiles sync |
+| **System Manager** | **NixOS-aware**: detects `nix` / `nixos-rebuild` / `nh`, reports `nixos-version`, generation count, booted-vs-current generation reboot flag, and the exact update command (`sudo nixos-rebuild switch --upgrade`, `nh os switch --update`, or `nix flake update && sudo nixos-rebuild switch`). Falls back to xbps / pacman / dnf / apt |
+| **Niri** | Real `niri msg --json workspaces` when the compositor is running; gaming-mode focus, workspace switching and screenshots via `niri msg action` |
+
+### Sidebar utility pages
+Setup Wizard (animated terminal + progress + dry-run), Dependencies (OK / MISSING with install
+spinners), Game Fixes, NXM Links, Non-Steam Shortcut builder, Flatpak Config, Portable Instances,
+Native Plugins (SKSE/F4SE/NVSE/CET/REFramework/SMAPI…), Backend Scripts, Settings.
+
+---
+
+## Project layout
+
+```
+ws-control-center/
+├── flake.nix                  # packages / apps / devShell / modules / overlay
+├── default.nix                # classic nix-build entry point
+├── nix/
+│   ├── package.nix            # buildPythonApplication-style derivation + wrapper
+│   ├── module.nix             # NixOS module (systemd user service)
+│   ├── hm-module.nix          # home-manager module
+│   └── ws-control-center.desktop
+├── server.py                  # FastAPI app, all routes, App/Deps/Setup data
+├── backend/
+│   ├── system_monitor.py      # /proc + /sys sampler thread (no deps)
+│   ├── sound.py               # PipeWire wrapper + profiles + persistence
+│   ├── games.py               # Steam ACF / Lutris / manual scanners
+│   ├── modmanager.py          # 105-game registry, mod list, deploy state
+│   └── modules.py             # OBS, Ollama, Voice, GitHub, System (NixOS), Niri
+├── static/
+│   ├── index.html             # SPA shell + all 16 views
+│   ├── css/style.css          # J.A.R.V.I.S. design system
+│   ├── js/app.js              # API wiring, charts, wizard, interactions
+│   └── img/                   # logo, favicon, apple-touch-icon
+├── run.sh
+└── README.md
+```
+
+---
+
+## API reference
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/system` | Full telemetry snapshot |
+| GET | `/api/system/processes` | Top processes |
+| GET | `/api/sound` | Engine, profile, devices, effects |
+| POST | `/api/sound/volume` `{value}` | Set master volume |
+| POST | `/api/sound/mute` `{muted}` | Mute / unmute |
+| POST | `/api/sound/profile` `{profile}` | Activate profile |
+| POST | `/api/sound/effect` `{effect}` | Toggle effect |
+| POST | `/api/sound/play` `{sound}` | Play a sound |
+| GET | `/api/games` | Merged library |
+| POST | `/api/games/launch` `{id, command?}` | Launch game |
+| GET | `/api/mods` | Mod list, stats, deploy, registry |
+| POST | `/api/mods/toggle` `{id}` | Enable/disable |
+| POST | `/api/mods/reorder` `{id, direction}` | Move in load order |
+| POST | `/api/mods/deploy-method` `{method}` | symlink / hardlink / vfs |
+| POST | `/api/mods/deploy` · `/restore` | Deploy or restore |
+| POST | `/api/mods/game` `{name}` | Set active game |
+| GET | `/api/modules` | All six module statuses |
+| POST | `/api/obs/action` `{action, value?}` | stream / record / scene |
+| POST | `/api/ollama/chat` `{model, message}` | Local model chat |
+| POST | `/api/voice/action` `{action}` | Voice control |
+| POST | `/api/github/action` `{action, repo?}` | GitHub sync |
+| POST | `/api/systemmanager/action` `{action}` | `update` / `gc` / `reboot` → returns the command |
+| POST | `/api/niri/action` `{action, value?}` | Real `niri msg action` calls |
+| GET | `/api/apps` · POST `/api/apps/launch` | App Center |
+| GET | `/api/dependencies` · `/api/setup` · `/api/health` | Utilities |
+
+---
+
+## Status: what is real, and what is not
+
+Short answer: **the dashboard is real, the plumbing is real, several of the "action" buttons are
+not yet wired to the underlying tool.** Everything below is verified by reading the code, not by
+optimism.
+
+### Genuinely live
+
+| Feature | How it works |
+|---|---|
+| CPU / per-core / load / memory / swap | `/proc/stat`, `/proc/meminfo`, 1 s sampler thread |
+| Disk, network rates, uptime | `/proc/diskstats`, `/proc/net/dev`, `/proc/uptime` |
+| Temperatures | `/sys/class/hwmon/*/temp*_input` (empty list if no hwmon exposed) |
+| Process list | `/proc/<pid>/{stat,status}` walk, normalised CPU% |
+| Host info | `/etc/os-release`, `/proc/cpuinfo`, `uname` |
+| Sound state + profiles + effects | Persisted JSON in `~/.config/ws-control-center/`; `wpctl`/`pactl` invoked when present |
+| Steam library scan | `libraryfolders.vdf` + `appmanifest_*.acf` parsing |
+| Lutris library scan | `~/.local/share/lutris/pga.db` via `sqlite3` |
+| Mod list, toggles, load order, deploy method | Persisted JSON, real reordering logic |
+| App Center launch | `subprocess.Popen` of the real command |
+| Dependency detection | `shutil.which` per tool, real OK/MISSING |
+| Ollama chat | Real HTTP POST to `127.0.0.1:11434/api/generate` |
+| System Manager | Real `nixos-version`, generation count, service list, booted-vs-current generation |
+| Niri workspaces / actions | Real `niri msg --json workspaces` and `niri msg action …` |
+| OBS status | Real TCP probe of port 4455 |
+
+### Simulated or stub — be aware
+
+| Feature | Reality |
+|---|---|
+| OBS stream/record/scene **actions** | Status probe is real; the toggles only mutate local state (no `obs-websocket` client) |
+| Voice Control | Detection only. No Whisper process is started, no microphone is opened |
+| GitHub dotfiles sync | `gh`/`git` are detected and repo state is read; **sync does not push** |
+| System update / GC / reboot | Returns the correct command for your distro but **never executes it** (the web server has no sudo) |
+| Mod deploy / restore | Updates `deploy.json` and reports success — it does **not** create symlinks/hardlinks or run USVFS |
+| LOOT sort | Not implemented; button is cosmetic |
+| Game "Apply Fix" | Records the fix tag; no protontricks/winetricks commands are run |
+| Setup Wizard | Animated output driven by a scripted timeline; installs nothing |
+| Dependencies "Install" | Spinner + toast; does not invoke a package manager |
+| NXM Links, Non-Steam Shortcut, Flatpak Config, Portable Instances, Native Plugins, Backend Scripts | Static demo data / form scaffolding — no backend effect |
+| Steam launch | Real `xdg-open steam://rungameid/…`; non-Steam entries need a `command` |
+| `updates_available` | `null` on NixOS (there is no cheap honest count) — the UI says "check in terminal" |
+
+The **SIM** pill in the UI is accurate: it appears exactly when the backing binary is absent.
+
+---
+
+## Relationship to the existing scripts
+
+The original files remain the source of truth for behaviour and were ported, not replaced:
+
+- `game-launcher` (Python) → `backend/games.py`
+- `game-launcher.sh` → Steam scanning logic in `backend/games.py`
+- `jarvis-manager.sh` → sound profiles + effects in `backend/sound.py`
+- `sound-system` / `jarvis` (Nix wrappers) → invoked when present, simulated otherwise
+- `jarvis-menu` → the sidebar navigation model
+- `jarvis-ai.sh` / `jarvis-ai-aliases.sh` → listed on the Backend Scripts page; Ollama chat is the
+  local-model successor to the Gemini helpers
+
+State written by the new app lives in `~/.config/ws-control-center/` (`mods.json`, `deploy.json`,
+`sound-state.json`) and never touches your existing configs.
+
+---
+
+## Notes on "simulated" state
+
+Any module showing a violet **SIM** pill means the underlying binary was not found on `PATH`
+(`wpctl`, `obs`, `ollama`, `niri`, `gh`, `whisper`). The UI still works and persists state locally
+so you can configure everything before installing the real tool. On your NixOS + Niri machine these
+flip to **LIVE** automatically — and if you use the NixOS module, `extraPackages` is the clean way to
+guarantee they are on the service's `PATH`.
+
+Built for Matthew / WehttamSnaps · J.A.R.V.I.S. v2.0

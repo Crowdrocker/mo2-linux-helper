@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WS Control Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" sizes="64x64" href="/static/img/favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png">
+<meta name="theme-color" content="#05070d">
+<meta name="description" content="WS Control Center — J.A.R.V.I.S. desktop control suite">
+<link rel="stylesheet" href="/static/css/style.css">
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>
+</head>
+<body>
+<div class="shell">
+  <!-- ══════════ SIDEBAR ══════════ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><img src="/static/img/ws-logo-256.png" alt="WS Control Center logo"></div>
+      <div>
+        <h1>WS <span>CONTROL</span><br>CENTER</h1>
+        <small>J.A.R.V.I.S. v2.0</small>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="nav-group">
+        <div class="nav-label">Overview</div>
+        <div class="nav-item active" data-view="dashboard"><span class="ic">◉</span>Dashboard</div>
+        <div class="nav-item" data-view="sound"><span class="ic">◈</span>Sound System</div>
+        <div class="nav-item" data-view="games"><span class="ic">▶</span>Game Center</div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Modding</div>
+        <div class="nav-item" data-view="mods"><span class="ic">⬡</span>MO2 Mod Manager</div>
+        <div class="nav-item" data-view="fixes"><span class="ic">✦</span>Game Fixes<span class="badge" id="fixBadge">100</span></div>
+        <div class="nav-item" data-view="nxm"><span class="ic">⛓</span>NXM Links</div>
+        <div class="nav-item" data-view="plugins"><span class="ic">⚙</span>Native Plugins</div>
+        <div class="nav-item" data-view="portable"><span class="ic">▣</span>Portable Instances</div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">System</div>
+        <div class="nav-item" data-view="apps"><span class="ic">▦</span>App Center</div>
+        <div class="nav-item" data-view="dev"><span class="ic">⌬</span>Developer &amp; System</div>
+        <div class="nav-item" data-view="deps"><span class="ic">◇</span>Dependencies</div>
+        <div class="nav-item" data-view="setup"><span class="ic">⚡</span>Setup Wizard</div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Config</div>
+        <div class="nav-item" data-view="shortcut"><span class="ic">↗</span>Non-Steam Shortcut</div>
+        <div class="nav-item" data-view="flatpak"><span class="ic">▤</span>Flatpak Config</div>
+        <div class="nav-item" data-view="scripts"><span class="ic">⌨</span>Backend Scripts</div>
+        <div class="nav-item" data-view="settings"><span class="ic">⚒</span>Settings</div>
+      </div>
+    </nav>
+    <div class="sidebar-foot"><span class="dot"></span>SYSTEM ONLINE · <span id="footHost">void</span></div>
+  </aside>
+
+  <!-- ══════════ MAIN ══════════ -->
+  <div class="main">
+    <header class="topbar">
+      <div class="page-title" id="pageTitle">Dashboard<small id="pageSub">SYSTEM OVERVIEW</small></div>
+      <div class="spacer"></div>
+      <div class="stat-chip">CPU <b id="tbCpu">0%</b><div class="mini-bar"><i id="tbCpuBar" style="width:0"></i></div></div>
+      <div class="stat-chip">RAM <b id="tbRam">0%</b><div class="mini-bar"><i id="tbRamBar" style="width:0"></i></div></div>
+      <div class="stat-chip">TEMP <b id="tbTemp">--°</b></div>
+      <div class="clock" id="clock">--:--:--</div>
+      <button class="icon-btn" id="refreshBtn" title="Refresh">⟳</button>
+    </header>
+
+    <div class="content" id="content">
+
+      <!-- ───── DASHBOARD ───── -->
+      <section class="view active" id="view-dashboard">
+        <div class="section-head">
+          <div><div class="eyebrow">Live Telemetry</div><h2>System Overview</h2><p id="sysSummary">Reading hardware…</p></div>
+          <div class="spacer"></div>
+          <span class="pill ok" id="healthPill"><span class="dot"></span>ONLINE</span>
+        </div>
+
+        <div class="grid g-4" style="margin-bottom:16px">
+          <div class="card">
+            <div class="metric">
+              <div class="top"><span class="label">CPU Load</span><span class="pill" id="cpuCores">-- cores</span></div>
+              <div style="display:flex;align-items:center;gap:16px">
+                <div class="gauge">
+                  <svg width="118" height="118" viewBox="0 0 118 118">
+                    <defs><linearGradient id="gaugeGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#9d6bff"/></linearGradient></defs>
+                    <circle class="track" cx="59" cy="59" r="50"/>
+                    <circle class="fill" id="cpuRing" cx="59" cy="59" r="50" stroke-dasharray="314" stroke-dashoffset="314"/>
+                  </svg>
+                  <div class="center"><div><b id="cpuVal">0%</b><span>CPU</span></div></div>
+                </div>
+                <div style="flex:1;min-width:0">
+                  <div class="sub" id="cpuLoad">Load —</div>
+                  <div class="sub" style="margin-top:6px" id="cpuModel">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="metric">
+              <div class="top"><span class="label">Memory</span><span class="pill" id="memPct">0%</span></div>
+              <div class="val" id="memVal">0<small>GB</small></div>
+              <div class="bar"><i id="memBar" style="width:0"></i></div>
+              <div class="sub" id="memSub">— / — GB</div>
+              <div class="sub" id="swapSub" style="margin-top:2px">Swap —</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="metric">
+              <div class="top"><span class="label">Network</span><span class="pill" id="netState">IDLE</span></div>
+              <div class="val" id="netDown">0<small>KB/s</small></div>
+              <div class="sub" id="netUp">↑ 0 KB/s</div>
+              <div class="spark"><canvas id="netChart" height="34"></canvas></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="metric">
+              <div class="top"><span class="label">Thermals</span><span class="pill" id="tempPill">—</span></div>
+              <div class="val" id="tempVal">--<small>°C</small></div>
+              <div class="sub" id="tempSub">No sensors</div>
+              <div class="sub" id="uptimeSub" style="margin-top:2px">Uptime —</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid g-2-1" style="margin-bottom:16px">
+          <div class="card">
+            <div class="card-h"><h3>CPU History</h3><div class="spacer"></div><span class="tag" id="histTag">60s</span></div>
+            <div class="chart-wrap"><canvas id="cpuChart"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Quick Actions</h3></div>
+            <div class="qa-grid">
+              <div class="qa" data-qa="gaming"><div class="ic">🎮</div><span>Gaming Mode</span></div>
+              <div class="qa" data-qa="stream"><div class="ic">🔴</div><span>Start Stream</span></div>
+              <div class="qa" data-qa="record"><div class="ic">⏺</div><span>Record</span></div>
+              <div class="qa" data-qa="mute"><div class="ic">🔇</div><span>Mute Mic</span></div>
+              <div class="qa" data-qa="deploy"><div class="ic">⬡</div><span>Deploy Mods</span></div>
+              <div class="qa" data-qa="update"><div class="ic">⬆</div><span>System Update</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid g-2">
+          <div class="card">
+            <div class="card-h"><h3>Per-Core Load</h3><div class="spacer"></div><span class="tag" id="coreCountTag">—</span></div>
+            <div class="cores" id="cores"></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Storage</h3></div>
+            <div id="disks"><div class="empty">Scanning mounts…</div></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <div class="card-h"><h3>Top Processes</h3><div class="spacer"></div><span class="tag">BY CPU</span></div>
+          <table class="tbl"><thead><tr><th>PID</th><th>Process</th><th>CPU%</th><th>MEM%</th><th>State</th></tr></thead><tbody id="procBody"><tr><td colspan="5" class="dim">Loading…</td></tr></tbody></table>
+        </div>
+      </section>
+
+      <!-- ───── SOUND ───── -->
+      <section class="view" id="view-sound">
+        <div class="section-head">
+          <div><div class="eyebrow">PipeWire Audio</div><h2>Sound System</h2><p>J.A.R.V.I.S. &amp; iDroid sound profiles, devices, and effects.</p></div>
+          <div class="spacer"></div>
+          <span class="pill" id="soundEngine"><span class="dot"></span>—</span>
+        </div>
+
+        <div class="grid g-2-1" style="margin-bottom:16px">
+          <div class="card">
+            <div class="card-h"><h3>Master Output</h3><div class="spacer"></div><span class="tag" id="soundProfileTag">—</span></div>
+            <div class="slider-row"><span class="ic">🔊</span><input type="range" id="volSlider" min="0" max="100" value="70"><span class="v" id="volVal">70%</span></div>
+            <div style="display:flex;gap:9px;flex-wrap:wrap">
+              <button class="btn sm" id="muteBtn">🔇 Mute</button>
+              <button class="btn sm" id="micMuteBtn">🎙 Mic</button>
+              <button class="btn sm" id="testSoundBtn">▶ Test Chime</button>
+              <button class="btn sm" id="startupSoundBtn">⚡ Startup</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Active Profile</h3></div>
+            <div class="val mono" id="activeProfileName" style="font-size:22px">—</div>
+            <div class="sub dim" id="activeProfileDesc" style="margin-top:6px">—</div>
+            <div style="margin-top:14px" class="kv"><span>Volume</span><b id="apVol">—</b></div>
+            <div class="kv"><span>Effects</span><b id="apFx">—</b></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Sound Profiles</h3><div class="spacer"></div><span class="tag">CLICK TO ACTIVATE</span></div>
+          <div class="profile-grid" id="profileGrid"></div>
+        </div>
+
+        <div class="grid g-2">
+          <div class="card">
+            <div class="card-h"><h3>Audio Devices</h3></div>
+            <div class="dev-list" id="devList"></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Sound Effects</h3></div>
+            <div class="effect-grid" id="effectGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───── GAMES ───── -->
+      <section class="view" id="view-games">
+        <div class="section-head">
+          <div><div class="eyebrow">Game Center</div><h2>Library</h2><p id="gameSummary">Scanning Steam, Lutris, and manual entries…</p></div>
+          <div class="spacer"></div>
+          <span class="pill ok" id="gameCount"><span class="dot"></span>0 games</span>
+        </div>
+        <div class="toolbar">
+          <div class="search"><span class="si">⌕</span><input id="gameSearch" placeholder="Search library…"></div>
+          <div class="seg" id="gameFilter">
+            <button class="active" data-src="all">All</button>
+            <button data-src="steam">Steam</button>
+            <button data-src="lutris">Lutris</button>
+            <button data-src="manual">Manual</button>
+          </div>
+          <div class="spacer"></div>
+          <button class="btn sm" id="rescanGames">⟳ Rescan</button>
+        </div>
+        <div class="game-grid" id="gameGrid"><div class="empty">Loading library…</div></div>
+      </section>
+
+      <!-- ───── MODS ───── -->
+      <section class="view" id="view-mods">
+        <div class="section-head">
+          <div><div class="eyebrow">MO2 Linux Helper</div><h2>Mod Organizer</h2><p>Load order, deployment, and multi-game mod management.</p></div>
+          <div class="spacer"></div>
+          <span class="pill" id="deployPill"><span class="dot"></span>—</span>
+        </div>
+
+        <div class="grid g-4" style="margin-bottom:16px">
+          <div class="card"><div class="metric"><span class="label">Active Game</span><div class="val" style="font-size:16px" id="modGame">—</div><div class="sub" id="modGameEngine">—</div></div></div>
+          <div class="card"><div class="metric"><span class="label">Total Mods</span><div class="val" id="modTotal">0</div><div class="sub" id="modEnabled">0 enabled</div></div></div>
+          <div class="card"><div class="metric"><span class="label">Conflicts</span><div class="val" style="color:var(--amber)" id="modConflicts">0</div><div class="sub">load-order overlaps</div></div></div>
+          <div class="card"><div class="metric"><span class="label">Deploy Method</span><div class="val" style="font-size:16px" id="modMethod">—</div><div class="sub" id="modDeployed">not deployed</div></div></div>
+        </div>
+
+        <div class="mod-layout">
+          <div class="card">
+            <div class="card-h"><h3>Mod List &amp; Load Order</h3><div class="spacer"></div><span class="tag">PRIORITY ↑</span></div>
+            <div id="modList"></div>
+            <div style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap">
+              <button class="btn primary sm" id="deployBtn">⬡ Deploy Mods</button>
+              <button class="btn sm" id="restoreBtn">↺ Restore Backup</button>
+              <button class="btn sm" id="lootBtn">⇅ Sort with LOOT</button>
+            </div>
+          </div>
+          <div>
+            <div class="card" style="margin-bottom:16px">
+              <div class="card-h"><h3>Deploy Method</h3></div>
+              <div class="deploy-opts" id="deployOpts"></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><h3>Game Support</h3><div class="spacer"></div><span class="tag" id="gamesCountTag">—</span></div>
+              <div class="field" style="margin-bottom:10px"><input id="regSearch" placeholder="Filter supported games…"></div>
+              <div class="reg-grid" id="regGrid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───── APPS ───── -->
+      <section class="view" id="view-apps">
+        <div class="section-head">
+          <div><div class="eyebrow">App Center</div><h2>Applications</h2><p>Launcher, favorites, and system utilities.</p></div>
+          <div class="spacer"></div>
+          <span class="pill ok" id="appCount"><span class="dot"></span>0 apps</span>
+        </div>
+        <div class="toolbar">
+          <div class="search"><span class="si">⌕</span><input id="appSearch" placeholder="Search apps…"></div>
+          <div class="seg" id="appFilter">
+            <button class="active" data-cat="all">All</button>
+            <button data-cat="Gaming">Gaming</button>
+            <button data-cat="Media">Media</button>
+            <button data-cat="Development">Dev</button>
+            <button data-cat="System">System</button>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Favorites</h3></div>
+          <div class="app-grid" id="favGrid"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>All Applications</h3></div>
+          <div class="app-grid" id="appGrid"></div>
+        </div>
+      </section>
+
+      <!-- ───── DEVELOPER & SYSTEM ───── -->
+      <section class="view" id="view-dev">
+        <div class="section-head">
+          <div><div class="eyebrow">Developer &amp; System</div><h2>Module Console</h2><p>OBS, Ollama, Voice Control, GitHub, System Manager &amp; Niri.</p></div>
+        </div>
+        <div class="grid g-2" id="moduleGrid"></div>
+      </section>
+
+      <!-- ───── SETUP WIZARD ───── -->
+      <section class="view" id="view-setup">
+        <div class="section-head">
+          <div><div class="eyebrow">First-Run</div><h2>Setup Wizard</h2><p>Automated MO2 / Proton toolchain provisioning.</p></div>
+          <div class="spacer"></div>
+          <label class="pill" style="cursor:pointer"><input type="checkbox" id="dryRun" checked style="margin-right:6px">DRY RUN</label>
+        </div>
+        <div class="grid g-2-1">
+          <div class="card">
+            <div class="card-h"><h3>Provisioning Console</h3><div class="spacer"></div><span class="tag" id="wizState">IDLE</span></div>
+            <div class="terminal" id="wizTerminal"><div class="ln cy">WS Control Center :: setup wizard</div><div class="ln dim">Ready. Configure paths and press Start.</div><div class="ln"><span class="cursor"></span></div></div>
+            <div class="progress"><i id="wizProgress"></i></div>
+            <div style="display:flex;gap:9px">
+              <button class="btn primary" id="wizStart">⚡ Start Provisioning</button>
+              <button class="btn" id="wizReset">Reset</button>
+            </div>
+          </div>
+          <div>
+            <div class="card" style="margin-bottom:16px">
+              <div class="card-h"><h3>Configuration</h3></div>
+              <div class="field"><label>Install Path</label><input id="wizPath" value="~/Games/mo2"></div>
+              <div class="field"><label>Target Game</label><select id="wizGame"></select></div>
+              <div class="switch-row"><div class="sl">Auto-install protontricks<small>pipx-based, isolated</small></div><div class="tgl on" data-wiz="protontricks"></div></div>
+              <div class="switch-row"><div class="sl">Install GE-Proton<small>latest community build</small></div><div class="tgl on" data-wiz="geproton"></div></div>
+              <div class="switch-row"><div class="sl">Install dotnet48<small>required for MO2 UI</small></div><div class="tgl on" data-wiz="dotnet"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><h3>Steps</h3></div>
+              <div class="step-list" id="wizSteps"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───── DEPENDENCIES ───── -->
+      <section class="view" id="view-deps">
+        <div class="section-head">
+          <div><div class="eyebrow">Toolchain</div><h2>Dependencies</h2><p>Status of required Proton / Wine / modding tools.</p></div>
+          <div class="spacer"></div>
+          <span class="pill" id="depSummary"><span class="dot"></span>—</span>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Detected Tooling</h3><div class="spacer"></div><button class="btn sm" id="depRefresh">⟳ Recheck</button></div>
+          <div id="depList"></div>
+        </div>
+      </section>
+
+      <!-- ───── GAME FIXES ───── -->
+      <section class="view" id="view-fixes">
+        <div class="section-head">
+          <div><div class="eyebrow">Compatibility</div><h2>Game Fixes</h2><p>Per-game Proton fixes, patches, and launch tweaks.</p></div>
+          <div class="spacer"></div>
+          <span class="pill ok" id="fixCount"><span class="dot"></span>—</span>
+        </div>
+        <div class="toolbar">
+          <div class="search"><span class="si">⌕</span><input id="fixSearch" placeholder="Search games or engines…"></div>
+        </div>
+        <div class="card"><div class="reg-grid" id="fixGrid" style="max-height:none"></div></div>
+      </section>
+
+      <!-- ───── NXM ───── -->
+      <section class="view" id="view-nxm">
+        <div class="section-head"><div><div class="eyebrow">Nexus Integration</div><h2>NXM Links</h2><p>Register the nxm:// protocol handler for one-click mod installs.</p></div></div>
+        <div class="grid g-2">
+          <div class="card">
+            <div class="card-h"><h3>Protocol Handler</h3><div class="spacer"></div><span class="pill ok"><span class="dot"></span>REGISTERED</span></div>
+            <div class="kv"><span>Scheme</span><b>nxm://</b></div>
+            <div class="kv"><span>Handler</span><b>mo2-nxm-handler</b></div>
+            <div class="kv"><span>Desktop Entry</span><b>~/.local/share/applications/nxm.desktop</b></div>
+            <div class="kv"><span>Status</span><b style="color:var(--green)">active</b></div>
+            <div style="margin-top:14px;display:flex;gap:9px"><button class="btn primary sm" data-toast="NXM handler re-registered">Re-register Handler</button><button class="btn sm" data-toast="Handler test dispatched">Test Link</button></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Recent NXM Requests</h3></div>
+            <div id="nxmLog"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───── SHORTCUT ───── -->
+      <section class="view" id="view-shortcut">
+        <div class="section-head"><div><div class="eyebrow">Steam</div><h2>Non-Steam Shortcut</h2><p>Add MO2 / custom executables to your Steam library.</p></div></div>
+        <div class="grid g-2">
+          <div class="card">
+            <div class="card-h"><h3>Shortcut Builder</h3></div>
+            <div class="field"><label>Display Name</label><input id="scName" value="Mod Organizer 2"></div>
+            <div class="field"><label>Target Executable</label><input id="scTarget" value="~/.local/share/mo2/ModOrganizer.exe"></div>
+            <div class="field"><label>Proton Version</label><select id="scProton"><option>GE-Proton9-20</option><option>Proton Experimental</option><option>Proton 9.0</option></select></div>
+            <div class="field"><label>Launch Options</label><input id="scArgs" value="gamemoderun %command%"></div>
+            <button class="btn primary" id="scCreate">↗ Create Shortcut</button>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Existing Shortcuts</h3></div>
+            <div id="scList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───── FLATPAK ───── -->
+      <section class="view" id="view-flatpak">
+        <div class="section-head"><div><div class="eyebrow">Sandboxing</div><h2>Flatpak Config</h2><p>Filesystem overrides for Steam / MO2 flatpak installs.</p></div></div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-h"><h3>Override Command</h3><div class="spacer"></div><button class="btn sm" id="fpCopy">⧉ Copy</button></div>
+          <div class="terminal" style="height:auto;color:#9fe8c8"><div class="ln cy">flatpak override --user --filesystem=home com.valvesoftware.Steam</div><div class="ln">flatpak override --user --filesystem=/run/media com.valvesoftware.Steam</div><div class="ln">flatpak override --user --device=all com.valvesoftware.Steam</div><div class="ln dim"># MO2 prefix access</div><div class="ln">flatpak override --user --filesystem=~/.local/share/mo2 com.valvesoftware.Steam</div></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h3>Permissions</h3></div>
+          <div class="switch-row"><div class="sl">Home directory access<small>--filesystem=home</small></div><div class="tgl on"></div></div>
+          <div class="switch-row"><div class="sl">Removable media<small>--filesystem=/run/media</small></div><div class="tgl on"></div></div>
+          <div class="switch-row"><div class="sl">All devices<small>--device=all (gamepads, GPU)</small></div><div class="tgl on"></div></div>
+          <div class="switch-row"><div class="sl">Network access<small>--share=network</small></div><div class="tgl on"></div></div>
+        </div>
+      </section>
+
+      <!-- ───── PORTABLE ───── -->
+      <section class="view" id="view-portable">
+        <div class="section-head"><div><div class="eyebrow">Instances</div><h2>Portable Instances</h2><p>Isolated MO2 profiles per game / modlist.</p></div><div class="spacer"></div><button class="btn primary sm" id="newInstance">+ New Instance</button></div>
+        <div class="grid g-3" id="instanceGrid"></div>
+      </section>
+
+      <!-- ───── PLUGINS ───── -->
+      <section class="view" id="view-plugins">
+        <div class="section-head"><div><div class="eyebrow">Extensions</div><h2>Native Plugins</h2><p>SKSE, F4SE, NVSE, script extenders and native DLLs.</p></div></div>
+        <div class="card"><div id="pluginList"></div></div>
+      </section>
+
+      <!-- ───── SCRIPTS ───── -->
+      <section class="view" id="view-scripts">
+        <div class="section-head"><div><div class="eyebrow">Automation</div><h2>Backend Scripts</h2><p>Existing J.A.R.V.I.S. shell / Python entrypoints.</p></div></div>
+        <div class="grid g-2" id="scriptGrid"></div>
+      </section>
+
+      <!-- ───── SETTINGS ───── -->
+      <section class="view" id="view-settings">
+        <div class="section-head"><div><div class="eyebrow">Preferences</div><h2>Settings</h2><p>Control center behavior and integrations.</p></div></div>
+        <div class="grid g-2">
+          <div class="card">
+            <div class="card-h"><h3>General</h3></div>
+            <div class="field"><label>Steam Library Path</label><input value="/run/media/wehttamsnaps/LINUXDRIVE/SteamLibrary"></div>
+            <div class="field"><label>Mods Directory</label><input value="~/.config/ws-control-center"></div>
+            <div class="field"><label>Cover Cache</label><input value="~/.cache/wehttamsnaps/covers"></div>
+            <div class="switch-row"><div class="sl">Launch on login<small>autostart control center</small></div><div class="tgl on"></div></div>
+            <div class="switch-row"><div class="sl">Telemetry polling<small>1s live sampling</small></div><div class="tgl on"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>Integrations</h3></div>
+            <div class="switch-row"><div class="sl">OBS WebSocket<small>localhost:4455</small></div><div class="tgl on"></div></div>
+            <div class="switch-row"><div class="sl">Ollama API<small>localhost:11434</small></div><div class="tgl on"></div></div>
+            <div class="switch-row"><div class="sl">GitHub CLI sync<small>dotfiles auto-push</small></div><div class="tgl"></div></div>
+            <div class="switch-row"><div class="sl">Niri workspace hooks<small>gaming mode on ws2</small></div><div class="tgl on"></div></div>
+            <div class="switch-row"><div class="sl">Voice wake word<small>"jarvis"</small></div><div class="tgl"></div></div>
+            <div style="margin-top:16px"><button class="btn primary sm" data-toast="Settings saved">Save Settings</button></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
