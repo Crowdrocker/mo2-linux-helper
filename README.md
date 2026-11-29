@@ -1,11 +1,20 @@
-# WS Control Center — v2.0
+# WS Control Center — v3.0
 
 A unified **NixOS / Niri (Wayland)** desktop control suite for **WehttamSnaps** — the evolution of the
 J.A.R.V.I.S. / iDroid Rofi toolset into a single, live, cyberpunk-styled control center.
 
-The app is a **FastAPI backend + single-page frontend**. It reads real hardware telemetry from
-`/proc` and `/sys`, wraps your existing sound/game/mod tooling, and degrades gracefully to a clearly
-labelled *simulated* state when a tool is not installed (so every screen is explorable anywhere).
+It ships in two shapes from one codebase:
+
+- **`ws-control-center-desktop`** — a native **Tauri v2** window (Rust + WebKitGTK). This is the
+  default. It looks and behaves like a real application: one window, its own icon, a launcher entry,
+  no browser tab, no address bar.
+- **`ws-control-center`** — the original FastAPI server, still fully supported for browser access,
+  LAN/remote use, headless boxes and anyone who wants a URL instead of a window.
+
+Both run the same Python backend and the same frontend bundle. The desktop app is a thin Rust shell
+that starts the backend as a child process on a free localhost port, waits for it to answer
+`/api/health`, then opens a webview pointed at it. Nothing about the features changed — only the
+container around them.
 
 ![WS Control Center](static/img/ws-logo-256.png)
 
@@ -13,16 +22,15 @@ labelled *simulated* state when a tool is not installed (so every screen is expl
 
 ## Install on NixOS
 
-The repo is a **flake**. Nothing needs to be installed globally — Nix builds a self-contained
-Python environment with `fastapi` + `uvicorn` and a wrapper that puts `pipewire`, `wireplumber`,
-`git`, `curl` and friends on `PATH`.
+The repo is a **flake**. `nix run` now gives you the **desktop app**, not a web server.
 
 ### 1. Run it once, no install
 
 ```bash
 git clone https://github.com/Crowdrocker/ws-control-center.git
 cd ws-control-center
-nix run .#            # → http://127.0.0.1:8787
+nix run .#                     # native window
+nix run .#ws-control-center     # or the browser server on :8787
 ```
 
 `nix run` writes a `flake.lock` on first use; commit it so your builds are reproducible.
@@ -30,14 +38,15 @@ nix run .#            # → http://127.0.0.1:8787
 ### 2. Install into your profile
 
 ```bash
-nix profile install .#ws-control-center
-ws-control-center      # → http://127.0.0.1:8787
+nix profile install .#ws-control-center-desktop
+ws-control-center-desktop      # native window
 ```
 
-A `ws-control-center.desktop` entry and hicolor icons (64/180/256/512 px) are installed with the
-package, so it shows up in fuzzel / rofi / walker / any XDG launcher.
+A `.desktop` entry and hicolor icons are installed with the package, so it shows up in fuzzel /
+rofi / walker / any XDG launcher. The wrapper also pins `WSCC_BACKEND_BIN` so the shell always
+finds its Python half.
 
-### 3. NixOS module (system-wide, runs as a user service)
+### 3. NixOS module (system-wide)
 
 ```nix
 # configuration.nix
@@ -51,9 +60,10 @@ package, so it shows up in fuzzel / rofi / walker / any XDG launcher.
         ws-control-center.nixosModules.default
         {
           services.ws-control-center = {
-            enable = true;
+            desktop.enable = true;     # install the Tauri app + launcher entry
+            enable = true;             # also run the background server
             port = 8787;
-            host = "127.0.0.1";        # "0.0.0.0" + openFirewall = true for LAN access
+            host = "127.0.0.1";
             extraPackages = with pkgs; [ obs-studio ollama gh ];
             environment.OLLAMA_HOST = "127.0.0.1:11434";
           };
@@ -64,9 +74,8 @@ package, so it shows up in fuzzel / rofi / walker / any XDG launcher.
 }
 ```
 
-The module installs the package into `environment.systemPackages` and starts
-`systemd.user.services.ws-control-center` with your graphical session
-(`wantedBy = [ "default.target" ]`, `partOf = [ "graphical-session.target" ]`).
+`desktop.enable` and `enable` are independent: you can install the app without a background server,
+or run the server without the GUI.
 
 ### 4. Home Manager module (per-user, recommended for Niri)
 
@@ -75,9 +84,9 @@ The module installs the package into `environment.systemPackages` and starts
   imports = [ ws-control-center.homeManagerModules.default ];
 
   services.ws-control-center = {
+    desktop.enable = true;   # home.packages + xdg.desktopEntries
     enable = true;
-    autoStart = true;      # systemd user service
-    desktopEntry = true;   # xdg.desktopEntries entry with the WS icon
+    autoStart = true;        # systemd user service for the server
     port = 8787;
   };
 }
@@ -86,31 +95,74 @@ The module installs the package into `environment.systemPackages` and starts
 ### 5. Non-flake / classic Nix
 
 ```bash
-nix-build              # → ./result/bin/ws-control-center
-nix-env -f . -i        # install into the current profile
+nix-build                  # → ./result/bin/ws-control-center (server)
+nix-env -f . -i
 ```
 
 ### 6. Without Nix at all
 
 ```bash
 pip install fastapi uvicorn
-./run.sh               # or: python3 -m uvicorn server:app --host 0.0.0.0 --port 8787
+./run.sh                   # or: python3 -m uvicorn server:app --host 0.0.0.0 --port 8787
 ```
 
-Requirements: Python 3.10+, `fastapi`, `uvicorn`. No `psutil` or other native deps — the system
-monitor is pure standard library.
+For the desktop app on a non-Nix distro, see **[docs/INSTALL.md](docs/INSTALL.md)** — it covers Arch,
+Debian/Ubuntu, Fedora, AppImage, Windows, macOS and building from source.
 
 ### Nix flake outputs
 
 | Output | Purpose |
 |---|---|
-| `packages.default` / `.ws-control-center` | The application |
-| `apps.default` | `nix run` entry point |
-| `devShells.default` | Python + fastapi/uvicorn + `nixfmt` |
-| `nixosModules.default` | `services.ws-control-center.*` |
-| `homeManagerModules.default` | `services.ws-control-center.*` (home-manager) |
-| `overlays.default` | `pkgs.ws-control-center` |
+| `packages.default` / `.ws-control-center-desktop` | The Tauri desktop app |
+| `packages.ws-control-center` | The Python/FastAPI server |
+| `apps.default` | `nix run` → desktop app |
+| `apps.ws-control-center` | `nix run .#ws-control-center` → server |
+| `devShells.default` | Python + Rust + `cargo-tauri` + GTK/WebKit headers |
+| `nixosModules.default` | `services.ws-control-center.*` (server + `desktop.*`) |
+| `homeManagerModules.default` | same, for home-manager |
+| `overlays.default` | `pkgs.ws-control-center`, `pkgs.ws-control-center-desktop` |
 | `formatter` | `nixfmt-rfc-style` |
+
+---
+
+## Documentation
+
+| Doc | What it covers |
+|---|---|
+| **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** | How the Tauri shell and the Python sidecar fit together: startup sequence, port discovery, health polling, CORS, CSP, state on disk, how to add a module |
+| **[docs/INSTALL.md](docs/INSTALL.md)** | Install instructions for NixOS, Arch, Debian/Ubuntu, Fedora, AppImage, Windows, macOS, and building from source |
+| **[docs/NIXOS.md](docs/NIXOS.md)** | Flake usage, the NixOS and home-manager modules in depth, dev shell, overlay, NixOS-specific behaviour |
+| **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** | Blank window, `SIM` everywhere, backend-not-found, port conflicts, WebKitGTK, Wayland/Niri, PipeWire, Steam/MO2, Ollama, AppImage/FUSE, Nix build failures |
+
+---
+
+## How the desktop app works
+
+Short version: **the Rust side is a supervisor, not a rewrite.** The entire feature set stayed in
+Python; Tauri only owns the window and the backend's lifecycle.
+
+1. `ws-control-center-desktop` starts.
+2. It binds `127.0.0.1:0` to get a free port, then releases it.
+3. It resolves the backend: `$WSCC_BACKEND_BIN` → `ws-control-center` on `PATH` → `python3 -m
+   uvicorn server:app` next to the executable.
+4. It spawns the backend with `UVICORN_HOST=127.0.0.1`, `UVICORN_PORT=<port>`, logging to
+   `~/.local/state/ws-control-center/backend.log`.
+5. It polls `GET /api/health` over a raw socket until it sees `HTTP/1.1 200`, up to 30 seconds.
+6. It creates the webview, injecting `window.__WS_API_BASE__ = "http://127.0.0.1:<port>"` before any
+   page script runs, so the frontend knows where the API lives.
+7. On exit, `Drop` kills and reaps the child.
+
+Two details make this work and are worth knowing if you modify anything:
+
+- **CORS.** The webview's origin is `tauri://localhost`, which is cross-origin to
+  `http://127.0.0.1:<port>`. `server.py` installs `CORSMiddleware` with an origin regex that allows
+  the Tauri schemes plus localhost/127.0.0.1/`[::1]` on any port, and nothing else.
+- **Bundle paths.** uvicorn serves the UI at `/static/...`; Tauri serves the same files at the root.
+  `scripts/build-dist.sh` copies `static/` → `dist/` and rewrites those prefixes, and that script is
+  the `beforeBuildCommand`, so `dist/` is always regenerated rather than committed.
+
+A strict CSP in `tauri.conf.json` allows scripts only from `'self'` and network connections only to
+localhost — the app cannot silently reach the internet, and neither can anything injected into it.
 
 ---
 
@@ -160,9 +212,9 @@ monitor is pure standard library.
 | **Niri** | Real `niri msg --json workspaces` when the compositor is running; gaming-mode focus, workspace switching and screenshots via `niri msg action` |
 
 ### Sidebar utility pages
-Setup Wizard (animated terminal + progress + dry-run), Dependencies (OK / MISSING with install
-spinners), Game Fixes, NXM Links, Non-Steam Shortcut builder, Flatpak Config, Portable Instances,
-Native Plugins (SKSE/F4SE/NVSE/CET/REFramework/SMAPI…), Backend Scripts, Settings.
+Setup Wizard (animated terminal + progress + dry-run), Dependencies (OK / MISSING with copyable
+install commands), Game Fixes, NXM Links, Non-Steam Shortcut builder, Flatpak Config, Portable
+Instances, Native Plugins (SKSE/F4SE/NVSE/CET/REFramework/SMAPI…), Backend Scripts, Settings.
 
 ---
 
@@ -170,25 +222,42 @@ Native Plugins (SKSE/F4SE/NVSE/CET/REFramework/SMAPI…), Backend Scripts, Setti
 
 ```
 ws-control-center/
-├── flake.nix                  # packages / apps / devShell / modules / overlay
-├── default.nix                # classic nix-build entry point
+├── flake.nix                    # packages / apps / devShell / modules / overlay
+├── default.nix                  # classic nix-build entry point
 ├── nix/
-│   ├── package.nix            # buildPythonApplication-style derivation + wrapper
-│   ├── module.nix             # NixOS module (systemd user service)
-│   ├── hm-module.nix          # home-manager module
+│   ├── package.nix              # Python server derivation + wrapper
+│   ├── tauri.nix                # Tauri desktop derivation (Rust + GTK/WebKit)
+│   ├── module.nix               # NixOS module (server + desktop.*)
+│   ├── hm-module.nix            # home-manager module
 │   └── ws-control-center.desktop
-├── server.py                  # FastAPI app, all routes, App/Deps/Setup data
+├── src-tauri/                   # Tauri v2 shell
+│   ├── Cargo.toml               # [[bin]] ws-control-center-desktop
+│   ├── Cargo.lock               # committed, 459 packages
+│   ├── build.rs
+│   ├── tauri.conf.json          # window, CSP, bundle targets, deb/rpm deps
+│   ├── capabilities/default.json
+│   ├── icons/                   # 16 sizes + .ico + .icns, from the WS logo
+│   └── src/
+│       ├── main.rs
+│       ├── lib.rs               # setup(): spawn backend, inject API base, build window
+│       └── backend.rs           # sidecar supervisor: resolve, free port, health poll, Drop
+├── server.py                    # FastAPI app, all routes, CORS, App/Deps/Setup data
 ├── backend/
-│   ├── system_monitor.py      # /proc + /sys sampler thread (no deps)
-│   ├── sound.py               # PipeWire wrapper + profiles + persistence
-│   ├── games.py               # Steam ACF / Lutris / manual scanners
-│   ├── modmanager.py          # 105-game registry, mod list, deploy state
-│   └── modules.py             # OBS, Ollama, Voice, GitHub, System (NixOS), Niri
-├── static/
-│   ├── index.html             # SPA shell + all 16 views
-│   ├── css/style.css          # J.A.R.V.I.S. design system
-│   ├── js/app.js              # API wiring, charts, wizard, interactions
-│   └── img/                   # logo, favicon, apple-touch-icon
+│   ├── system_monitor.py        # /proc + /sys sampler thread (no deps)
+│   ├── sound.py                 # PipeWire wrapper + profiles + persistence
+│   ├── games.py                 # Steam ACF / Lutris / manual scanners
+│   ├── modmanager.py            # 105-game registry, mod list, deploy state
+│   └── modules.py               # OBS, Ollama, Voice, GitHub, System (NixOS), Niri
+├── static/                      # source frontend
+│   ├── index.html               # SPA shell + all 16 views
+│   ├── css/style.css            # J.A.R.V.I.S. design system
+│   ├── js/app.js                # API wiring, charts, wizard, interactions
+│   └── img/                     # logo, favicon, apple-touch-icon
+├── dist/                        # generated by scripts/build-dist.sh (not committed)
+├── scripts/
+│   ├── build-dist.sh            # static/ → dist/ + /static/ prefix rewrite
+│   └── test-sidecar.py          # Python mirror of the Rust spawn/health logic
+├── docs/                        # ARCHITECTURE, INSTALL, NIXOS, TROUBLESHOOTING
 ├── run.sh
 └── README.md
 ```
@@ -252,6 +321,7 @@ optimism.
 | System Manager | Real `nixos-version`, generation count, service list, booted-vs-current generation |
 | Niri workspaces / actions | Real `niri msg --json workspaces` and `niri msg action …` |
 | OBS status | Real TCP probe of port 4455 |
+| Desktop window + backend lifecycle | Real Tauri v2 shell; spawn, health poll, port injection, kill on exit |
 
 ### Simulated or stub — be aware
 
@@ -265,7 +335,7 @@ optimism.
 | LOOT sort | Not implemented; button is cosmetic |
 | Game "Apply Fix" | Records the fix tag; no protontricks/winetricks commands are run |
 | Setup Wizard | Animated output driven by a scripted timeline; installs nothing |
-| Dependencies "Install" | Spinner + toast; does not invoke a package manager |
+| Dependencies "Install" | Copyable command + toast; does not invoke a package manager |
 | NXM Links, Non-Steam Shortcut, Flatpak Config, Portable Instances, Native Plugins, Backend Scripts | Static demo data / form scaffolding — no backend effect |
 | Steam launch | Real `xdg-open steam://rungameid/…`; non-Steam entries need a `command` |
 | `updates_available` | `null` on NixOS (there is no cheap honest count) — the UI says "check in terminal" |
@@ -287,7 +357,8 @@ The original files remain the source of truth for behaviour and were ported, not
   local-model successor to the Gemini helpers
 
 State written by the new app lives in `~/.config/ws-control-center/` (`mods.json`, `deploy.json`,
-`sound-state.json`) and never touches your existing configs.
+`sound-state.json`) and never touches your existing configs. The desktop shell's own log lives in
+`~/.local/state/ws-control-center/backend.log`.
 
 ---
 
@@ -299,4 +370,4 @@ so you can configure everything before installing the real tool. On your NixOS +
 flip to **LIVE** automatically — and if you use the NixOS module, `extraPackages` is the clean way to
 guarantee they are on the service's `PATH`.
 
-Built for Matthew / WehttamSnaps · J.A.R.V.I.S. v2.0
+Built for Matthew / WehttamSnaps · J.A.R.V.I.S. v3.0

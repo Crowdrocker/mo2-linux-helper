@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -23,6 +24,20 @@ STATIC = BASE / "static"
 
 app = FastAPI(title="WS Control Center", version="2.0.0")
 system_monitor.monitor.start()
+
+# ── CORS ─────────────────────────────────────────────────────────────────────
+# The desktop (Tauri) build serves the UI from the app's own asset protocol
+# (tauri://localhost / http://tauri.localhost) and talks to this server over
+# HTTP, so those origins must be allowed. Everything else is rejected — the
+# server is a localhost-only control surface and must not be reachable from a
+# random page in your browser.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^(tauri://localhost|https?://tauri\.localhost|https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?)$",
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 
 
 # ── Request models ──────────────────────────────────────────────────────────

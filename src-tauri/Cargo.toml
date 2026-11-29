@@ -1,0 +1,45 @@
+[package]
+name = "ws-control-center"
+version = "1.0.0"
+description = "WS Control Center — J.A.R.V.I.S.-style desktop control suite"
+authors = ["WehttamSnaps"]
+license = "MIT"
+repository = "https://github.com/Crowdrocker/ws-control-center"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "ws_control_center_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# Named separately from the Python `ws-control-center` launcher so both can be
+# installed side by side without a PATH collision.
+[[bin]]
+name = "ws-control-center-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-opener = "2"
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
+tauri-plugin-single-instance = "2"
+
+[features]
+# This feature is used for production builds or when a dev server is not specified.
+# DO NOT REMOVE!!
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

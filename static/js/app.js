@@ -5,8 +5,15 @@
 
 const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+/* When served by uvicorn the UI and API share an origin, so API_BASE is ''.
+   The Tauri shell injects window.__WS_API_BASE__ (e.g. http://127.0.0.1:8787)
+   because the window then loads from tauri://localhost instead. */
+const API_BASE = (window.__WS_API_BASE__ || '').replace(/\/$/, '');
+const apiUrl = (path) => (path.startsWith('http') ? path : API_BASE + path);
+
 const api = async (path, opts = {}) => {
-  const res = await fetch(path, {
+  const res = await fetch(apiUrl(path), {
     headers: { 'Content-Type': 'application/json' },
     ...opts,
   });

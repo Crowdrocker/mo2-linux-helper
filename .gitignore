@@ -1,0 +1,23 @@
+# Generated frontend bundle (scripts/build-dist.sh)
+/dist/
+
+# Rust / Tauri build artifacts
+/src-tauri/target/
+/src-tauri/gen/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Nix
+result
+result-*
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

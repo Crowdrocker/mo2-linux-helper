@@ -14,7 +14,8 @@
 let
   cfg = config.services.ws-control-center;
   system = pkgs.stdenv.hostPlatform.system;
-  defaultPackage = self.packages.${system}.default;
+  defaultPackage = self.packages.${system}.ws-control-center;
+  desktopPackage = self.packages.${system}.ws-control-center-desktop;
 in
 {
   options.services.ws-control-center = {
@@ -23,8 +24,26 @@ in
     package = lib.mkOption {
       type = lib.types.package;
       default = defaultPackage;
-      defaultText = lib.literalExpression "self.packages.\${system}.default";
-      description = "The ws-control-center package to use.";
+      defaultText = lib.literalExpression "self.packages.\${system}.ws-control-center";
+      description = "The Python/FastAPI backend package used by the service.";
+    };
+
+    desktop = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Install the native Tauri window (`ws-control-center-desktop`) and a
+          desktop entry that launches it. Independent of {option}`enable`.
+        '';
+      };
+
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = desktopPackage;
+        defaultText = lib.literalExpression "self.packages.\${system}.ws-control-center-desktop";
+        description = "The Tauri desktop package to install.";
+      };
     };
 
     host = lib.mkOption {
@@ -65,7 +84,26 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkMerge [
+    (lib.mkIf cfg.desktop.enable {
+      home.packages = [ cfg.desktop.package ];
+      xdg.desktopEntries.ws-control-center-desktop = {
+        name = "WS Control Center";
+        genericName = "Desktop Control Center";
+        comment = "J.A.R.V.I.S.-style control suite for Niri, PipeWire, Steam and Mod Organizer 2";
+        exec = "ws-control-center-desktop";
+        icon = "${cfg.desktop.package}/share/icons/hicolor/256x256/apps/ws-control-center.png";
+        terminal = false;
+        categories = [
+          "System"
+          "Settings"
+          "AudioVideo"
+          "Game"
+        ];
+        settings.StartupWMClass = "ws-control-center-desktop";
+      };
+    })
+    (lib.mkIf cfg.enable {
     home.packages = [ cfg.package ];
 
     xdg.desktopEntries = lib.mkIf cfg.desktopEntry {
@@ -114,5 +152,6 @@ in
         ++ lib.mapAttrsToList (k: v: "${k}=${v}") cfg.environment;
       };
     };
-  };
+    })
+  ];
 }
